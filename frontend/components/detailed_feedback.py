@@ -1,11 +1,14 @@
+import html
 from typing import Any, Dict, List
 
 import streamlit as st
 
 from frontend.components._helpers import get_severity_style
+from frontend.components.ui import badge_html, render_section_header
 
 
 SEVERITY_ORDER = ["critical", "high", "medium", "low"]
+SEVERITY_TONE = {"critical": "error", "high": "error", "medium": "warning", "low": "success"}
 
 
 def _group_by_severity(issues: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
@@ -17,9 +20,11 @@ def _group_by_severity(issues: List[Dict[str, Any]]) -> Dict[str, List[Dict[str,
 
 
 def _render_issue(issue: Dict[str, Any]) -> None:
-    icon, text_color, bg_color = get_severity_style(issue.get("severity_level"))
-    title = issue.get("issue_title", "Untitled issue")
-    impact = issue.get("ats_impact", "")
+    severity = (issue.get("severity_level") or "low").lower()
+    label, text_color, _ = get_severity_style(severity)
+    tone = SEVERITY_TONE.get(severity, "neutral")
+    title = html.escape(issue.get("issue_title", "Untitled issue"))
+    impact = html.escape(issue.get("ats_impact", ""))
     explanation = issue.get("explanation", "")
     where = issue.get("where_it_appears", "")
     how_to_fix = issue.get("how_to_fix", "")
@@ -28,16 +33,18 @@ def _render_issue(issue: Dict[str, Any]) -> None:
 
     st.markdown(
         f"""
-        <div style="border-left:4px solid {text_color}; background-color:{bg_color};
-                    padding:0.75rem 1rem; border-radius:6px; margin-bottom:0.5rem;">
-            <strong style="color:{text_color};">{icon} {title}</strong>
-            <span style="color:#666; margin-left:0.5rem; font-size:0.85rem;">{impact}</span>
+        <div class="ui-card" style="border-left: 3px solid {text_color}; padding: 14px 18px; margin-bottom: 8px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="font-size: 14px; font-weight: 600; color: #17181C;">{title}</span>
+                {badge_html(label, tone)}
+            </div>
+            <div style="font-size: 13px; color: #667085; margin-top: 4px;">{impact}</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    with st.expander("Details", expanded=False):
+    with st.expander("View Details", expanded=False):
         if explanation:
             st.markdown(f"**What's happening:** {explanation}")
         if where:
@@ -58,8 +65,7 @@ def display_detailed_feedback(analysis: Dict[str, Any]) -> None:
     if not issues:
         return  # backend produced no per-issue feedback this run
 
-    st.markdown("### 🔍 Detailed Feedback")
-    st.caption(f"{len(issues)} issue(s) flagged — grouped by severity.")
+    render_section_header("Detailed Feedback", f"{len(issues)} issue(s) flagged — grouped by severity")
 
     grouped = _group_by_severity(issues)
     for level in SEVERITY_ORDER:

@@ -215,3 +215,49 @@ async def generate_history_pdf(
     except Exception as e:
         logger.error(f'Failed to generate PDF for history: {e}')
         raise HTTPException(status_code=500, detail=f"Failed to generate PDF: {e}")
+
+
+from pydantic import BaseModel
+
+
+class ProfileUpsertRequest(BaseModel):
+    username: str
+
+
+@router.get('/auth/username-available')
+async def check_username_available(username: str):
+    """Check whether a username is valid and available (case-insensitive)."""
+    from backend.database.supabase_db import is_username_available, validate_username_format
+
+    ok, cleaned, err = validate_username_format(username)
+    if not ok:
+        return {'available': False, 'username': cleaned, 'reason': err}
+
+    available, reason = await is_username_available(cleaned)
+    return {'available': available, 'username': cleaned, 'reason': reason}
+
+
+@router.get('/profile')
+async def get_profile(user_id: str = Depends(get_current_user)):
+    """Return the authenticated user's profile."""
+    from backend.database.supabase_db import get_user_profile
+
+    profile = await get_user_profile(user_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail='Profile not found')
+    return profile
+
+
+@router.post('/profile')
+async def save_profile(
+    body: ProfileUpsertRequest,
+    user_id: str = Depends(get_current_user),
+):
+    """Create or update the authenticated user's profile with a unique username."""
+    from backend.database.supabase_db import upsert_user_profile
+
+    profile, err = await upsert_user_profile(user_id, body.username)
+    if err:
+        status_code = 409 if 'taken' in err.lower() else 400
+        raise HTTPException(status_code=status_code, detail=err)
+    return profile

@@ -5,6 +5,7 @@ import streamlit as st
 
 from frontend.services import api_client
 from frontend.components.dashboard import display_results_dashboard
+from frontend.components.ui import render_section_header, render_topbar
 
 
 def _read_jd(jd_file, jd_text: str) -> str:
@@ -68,22 +69,39 @@ def _render_upload_area(analysis_mode: str):
     left, right = st.columns(2)
 
     with left:
-        st.markdown("### 📄 Upload Resume")
+        st.markdown(
+            """
+            <div class="ui-card" style="margin-bottom: 12px;">
+                <div class="ui-card-title">Resume Document</div>
+                <p class="ui-card-desc">Supported formats: PDF, DOC, DOCX (max 5 MB).</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         resume_file = st.file_uploader(
             "Choose your resume file",
             type=["pdf", "doc", "docx"],
             help="Supported: PDF, DOC, DOCX (max 5 MB)",
             key="resume_upload",
+            label_visibility="collapsed",
         )
         if resume_file:
-            st.success(f"✅ {resume_file.name} ({resume_file.size / 1024:.1f} KB)")
+            st.success(f"Loaded `{resume_file.name}` ({resume_file.size / 1024:.1f} KB)")
 
     jd_file: Optional[object] = None
     jd_text = ""
 
     with right:
+        st.markdown(
+            """
+            <div class="ui-card" style="margin-bottom: 12px;">
+                <div class="ui-card-title">Job Description</div>
+                <p class="ui-card-desc">Optional target role specification for keyword and semantic matching.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         if analysis_mode == "Job Description Comparison":
-            st.markdown("### 📋 Job Description")
             jd_method = st.radio(
                 "Input method:",
                 ["Paste Text", "Upload .txt File"],
@@ -95,32 +113,32 @@ def _render_upload_area(analysis_mode: str):
                     "Choose JD file (.txt only)",
                     type=["txt"],
                     key="jd_upload",
+                    label_visibility="collapsed",
                 )
                 if jd_file:
-                    st.success(f"✅ {jd_file.name}")
+                    st.success(f"Loaded `{jd_file.name}`")
             else:
                 jd_text = st.text_area(
                     "Paste job description text:",
-                    height=200,
-                    placeholder="Paste the JD here...",
+                    height=180,
+                    placeholder="Paste the job description here...",
                     key="jd_text",
+                    label_visibility="collapsed",
                 )
                 if jd_text:
-                    st.success(f"✅ {len(jd_text)} characters")
+                    st.caption(f"{len(jd_text)} characters")
         else:
-            st.markdown("### 📋 Job Description")
-            st.info("Switch to 'Job Description Comparison' mode to enable JD matching.")
+            st.info("Switch to Job Description Comparison mode above to enable JD matching.")
 
     return resume_file, jd_file, jd_text
 
 
 def _render_export_buttons(analysis: dict) -> None:
-    st.markdown("### 📥 Export Results")
+    render_section_header("Export Report", "Download a formatted PDF report or plain-text summary")
     c1, c2 = st.columns(2)
 
     with c1:
-        # Lazy: only call the backend the first time the user clicks expand.
-        if st.button("📑 Generate PDF Report", use_container_width=True, type="primary"):
+        if st.button("Generate PDF Report", use_container_width=True, type="primary"):
             try:
                 with st.spinner("Generating PDF on backend..."):
                     pdf_bytes = api_client.generate_pdf(
@@ -133,7 +151,7 @@ def _render_export_buttons(analysis: dict) -> None:
 
         if "scorer_pdf_bytes" in st.session_state:
             st.download_button(
-                "⬇️ Download PDF",
+                "Download PDF Report",
                 data=st.session_state["scorer_pdf_bytes"],
                 file_name="ats_resume_report.pdf",
                 mime="application/pdf",
@@ -143,7 +161,7 @@ def _render_export_buttons(analysis: dict) -> None:
 
     with c2:
         st.download_button(
-            "📄 Download Summary (.txt)",
+            "Download Summary (.txt)",
             data=_summary_text(analysis),
             file_name="ats_summary.txt",
             mime="text/plain",
@@ -153,18 +171,21 @@ def _render_export_buttons(analysis: dict) -> None:
 
 
 def render() -> None:
-    st.title("🎯 ATS Resume Scorer")
-    st.markdown("Upload your resume — and optionally a job description — for a comprehensive analysis.")
+    is_signed_in = bool(st.session_state.get("access_token"))
+    render_topbar(
+        title="ATS Resume Scorer",
+        subtitle="Upload your resume and optionally compare against a target job description.",
+        breadcrumb="Workspace / ATS Scorer",
+        status_label="Authenticated" if is_signed_in else "Sign in required",
+        status_tone="success" if is_signed_in else "warning",
+    )
 
     with st.sidebar:
-        st.markdown("---")
-        st.markdown("## 📊 Analysis Options")
-        st.info(
-            "**General ATS Score**: resume only — overall compatibility.\n\n"
-            "**JD Comparison**: resume + job description — targeted match analysis."
+        st.markdown('<div class="sidebar-section-label">Analysis Mode</div>', unsafe_allow_html=True)
+        st.caption(
+            "General ATS Score evaluates overall compatibility. "
+            "JD Comparison adds targeted keyword and semantic alignment."
         )
-
-    st.markdown("---")
 
     analysis_mode = st.radio(
         "Select Analysis Mode:",
@@ -173,42 +194,37 @@ def render() -> None:
     )
 
     st.markdown("---")
-
     resume_file, jd_file, jd_text = _render_upload_area(analysis_mode)
-
     st.markdown("---")
 
     if not resume_file:
-        st.info("👆 Upload your resume to begin.")
-        # If we have a prior result in session, render it again.
+        st.info("Upload a resume file above to begin analysis.")
         if st.session_state.get("scorer_analysis"):
             display_results_dashboard(st.session_state["scorer_analysis"])
         return
 
     access_token = st.session_state.get("access_token")
     if not access_token:
-        st.warning("⚠️ Sign in from the sidebar to analyze a resume.")
+        st.warning("Sign in from the sidebar to run an analysis.")
         return
 
     _, mid, _ = st.columns([1, 2, 1])
     with mid:
-        analyze = st.button("🚀 Analyze Resume", use_container_width=True, type="primary")
+        analyze = st.button("Analyze Resume", use_container_width=True, type="primary")
 
     if not analyze:
-        # Re-show previous result on rerun (e.g. after PDF generation).
         if st.session_state.get("scorer_analysis"):
             display_results_dashboard(st.session_state["scorer_analysis"])
             _render_export_buttons(st.session_state["scorer_analysis"])
         return
 
-    # Fresh analysis — drop any cached PDF/result.
     st.session_state.pop("scorer_pdf_bytes", None)
     st.session_state.pop("scorer_analysis", None)
 
     job_description = _read_jd(jd_file, jd_text) if analysis_mode == "Job Description Comparison" else ""
 
     try:
-        with st.spinner("Analyzing your resume... this can take 10–30 seconds."):
+        with st.spinner("Analyzing resume... this typically takes 10–30 seconds."):
             analysis = api_client.analyze_resume(
                 resume_file=resume_file,
                 access_token=access_token,
@@ -219,6 +235,6 @@ def render() -> None:
         return
 
     st.session_state["scorer_analysis"] = analysis
-    st.success("✅ Analysis complete!")
+    st.success("Analysis complete.")
     display_results_dashboard(analysis)
     _render_export_buttons(analysis)

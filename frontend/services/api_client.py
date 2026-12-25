@@ -82,3 +82,36 @@ def get_history_pdf(analysis_id: str, access_token: str) -> bytes:
     )
     response.raise_for_status()
     return response.content
+
+
+def check_username_available(username: str) -> Dict[str, Any]:
+    response = requests.get(
+        f"{_backend_url()}/api/v1/auth/username-available",
+        params={"username": username},
+        timeout=10,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def get_profile(access_token: str) -> Dict[str, Any] | None:
+    response = requests.get(
+        f"{_backend_url()}/api/v1/profile",
+        headers=_auth_headers(access_token),
+        timeout=15,
+    )
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    return response.json()
+
+
+def save_profile(access_token: str, username: str) -> Dict[str, Any]:
+    response = requests.post(
+        f"{_backend_url()}/api/v1/profile",
+        json={"username": username},
+        headers=_auth_headers(access_token),
+        timeout=15,
+    )
+    response.raise_for_status()
+    return response.json()

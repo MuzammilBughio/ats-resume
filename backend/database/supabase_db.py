@@ -1,12 +1,138 @@
 import logging
+import re
 import httpx
 import json
 from datetime import datetime, timezone
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, Tuple
 
 logger = logging.getLogger('ats_resume_scorer')
 
 from backend.core.config import SUPABASE_URL, SUPABASE_KEY
+
+USERNAME_RE = re.compile(r'^[A-Za-z0-9_]{3,24}$')
+
+
+def validate_username_format(username: str) -> Tuple[bool, str, str]:
+    """Normalize and validate a username. Returns (is_valid, normalized, error_message)."""
+    cleaned = (username or '').strip()
+    if not cleaned:
+        return False, '', 'Username is required.'
+    if len(cleaned) < 3 or len(cleaned) > 24:
+        return False, cleaned, 'Username must be between 3 and 24 characters.'
+    if not USERNAME_RE.match(cleaned):
+        return False, cleaned, 'Username may only contain letters, numbers, and underscores.'
+    return True, cleaned, ''
+
+
+async def is_username_available(username: str) -> Tuple[bool, str]:
+    """Check case-insensitive username availability in public.profiles."""
+    ok, cleaned, err = validate_username_format(username)
+    if not ok:
+        return False, err
+
+    headers = _get_headers()
+    if not headers:
+        return False, 'Database is not configured.'
+
+    url = f"{SUPABASE_URL.rstrip('/')}/rest/v1/profiles"
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                url,
+                headers=headers,
+                params={
+                    'select': 'id',
+                    'username': f'ilike.{cleaned}',
+                    'limit': '1',
+                },
+            )
+            response.raise_for_status()
+            rows = response.json()
+            if rows:
+                return False, 'This username is already taken.'
+            return True, ''
+    except Exception as exc:
+        logger.error(f"Username availability check failed: {exc}")
+        return False, 'Could not verify username availability.'
+
+
+async def get_user_profile(user_id: str) -> Optional[Dict]:
+    """Fetch the profile row for the authenticated user_id."""
+    headers = _get_headers()
+    if not headers:
+        return None
+
+    url = f"{SUPABASE_URL.rstrip('/')}/rest/v1/profiles"
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                url,
+                headers=headers,
+                params={
+                    'select': 'id,username,created_at,updated_at',
+                    'id': f'eq.{user_id}',
+                    'limit': '1',
+                },
+            )
+            response.raise_for_status()
+            rows = response.json()
+            return rows[0] if rows else None
+    except Exception as exc:
+        logger.error(f"Failed to fetch profile for {user_id}: {exc}")
+        return None
+
+
+async def upsert_user_profile(user_id: str, username: str) -> Tuple[Optional[Dict], Optional[str]]:
+    """Create or update the user's profile with case-insensitive uniqueness check."""
+    ok, cleaned, err = validate_username_format(username)
+    if not ok:
+        return None, err
+
+    headers = _get_headers()
+    if not headers:
+        return None, 'Database is not configured.'
+
+    url = f"{SUPABASE_URL.rstrip('/')}/rest/v1/profiles"
+    try:
+        async with httpx.AsyncClient() as client:
+            # Check if another user already owns this username (case-insensitive)
+            check_resp = await client.get(
+                url,
+                headers=headers,
+                params={
+                    'select': 'id',
+                    'username': f'ilike.{cleaned}',
+                    'id': f'neq.{user_id}',
+                    'limit': '1',
+                },
+            )
+            check_resp.raise_for_status()
+            if check_resp.json():
+                return None, 'This username is already taken.'
+
+            upsert_headers = {
+                **headers,
+                'Prefer': 'resolution=merge-duplicates,return=representation',
+            }
+            payload = {
+                'id': user_id,
+                'username': cleaned,
+                'updated_at': datetime.now(timezone.utc).isoformat(),
+            }
+            resp = await client.post(url, headers=upsert_headers, json=payload)
+            if resp.status_code == 409:
+                return None, 'This username is already taken.'
+            resp.raise_for_status()
+            rows = resp.json()
+            return (rows[0] if rows else payload), None
+    except httpx.HTTPStatusError as exc:
+        if exc.response is not None and exc.response.status_code == 409:
+            return None, 'This username is already taken.'
+        logger.error(f"Failed to upsert profile for {user_id}: {exc}")
+        return None, 'Could not save profile.'
+    except Exception as exc:
+        logger.error(f"Failed to upsert profile for {user_id}: {exc}")
+        return None, 'Could not save profile.'
 
 def _get_headers():
     if not SUPABASE_URL or not SUPABASE_KEY:

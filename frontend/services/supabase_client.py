@@ -1,7 +1,8 @@
 import os
+import re
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Tuple
 import streamlit as st
 from supabase import Client, create_client
 
@@ -35,6 +36,20 @@ OAUTH_REDIRECT_URL = (
     or 'http://localhost:8501'
 )
 
+USERNAME_RE = re.compile(r'^[A-Za-z0-9_]{3,24}$')
+
+
+def validate_username(username: str) -> Tuple[bool, str, str]:
+    """Validate and normalize username. Returns (is_valid, cleaned, error_message)."""
+    cleaned = (username or '').strip()
+    if not cleaned:
+        return False, '', 'Username is required.'
+    if len(cleaned) < 3 or len(cleaned) > 24:
+        return False, cleaned, 'Username must be between 3 and 24 characters.'
+    if not USERNAME_RE.match(cleaned):
+        return False, cleaned, 'Username may only contain letters, numbers, and underscores.'
+    return True, cleaned, ''
+
 
 def _missing_config() -> str | None:
     if not SUPABASE_URL or not SUPABASE_ANON_KEY:
@@ -56,7 +71,28 @@ def _session_dict(session, user) -> Dict[str, Any]:
         'refresh_token': session.refresh_token,
         'user_id':       user.id,
         'email':         user.email,
+        'user_metadata': getattr(user, 'user_metadata', None) or {},
     }
+
+
+def restore_session(access_token: str, refresh_token: str) -> Optional[Dict[str, Any]]:
+    """Restore or refresh an existing Supabase session. Returns updated session dict or None."""
+    if _missing_config() or not access_token or not refresh_token:
+        return None
+    client = get_client()
+    try:
+        resp = client.auth.set_session(access_token, refresh_token)
+        if resp and resp.session and resp.user:
+            return _session_dict(resp.session, resp.user)
+    except Exception as exc:
+        logger.info(f'set_session failed, attempting refresh_session: {exc}')
+    try:
+        resp = client.auth.refresh_session(refresh_token)
+        if resp and resp.session and resp.user:
+            return _session_dict(resp.session, resp.user)
+    except Exception as exc:
+        logger.warning(f'refresh_session failed: {exc}')
+    return None
 
 
 def sign_in_with_password(email: str, password: str) -> Dict[str, Any]:
@@ -65,7 +101,7 @@ def sign_in_with_password(email: str, password: str) -> Dict[str, Any]:
         return {'error': err}
     try:
         resp = get_client().auth.sign_in_with_password(
-            {'email': email, 'password': password}
+            {'email': (email or '').strip(), 'password': password}
         )
         if not resp.session or not resp.user:
             return {'error': 'Invalid credentials'}
@@ -75,20 +111,62 @@ def sign_in_with_password(email: str, password: str) -> Dict[str, Any]:
         return {'error': _humanize(exc)}
 
 
-def sign_up_with_password(email: str, password: str) -> Dict[str, Any]:
+def sign_up_with_password(
+    email: str,
+    password: str,
+    username: Optional[str] = None,
+) -> Dict[str, Any]:
     err = _missing_config()
     if err:
         return {'error': err}
     try:
-        resp = get_client().auth.sign_up({'email': email, 'password': password})
+        payload: Dict[str, Any] = {
+            'email': (email or '').strip(),
+            'password': password,
+        }
+        if username:
+            payload['options'] = {'data': {'username': username.strip()}}
+        resp = get_client().auth.sign_up(payload)
         if resp.session and resp.user:
             return _session_dict(resp.session, resp.user)
         if resp.user:
-            return {'pending_confirmation': True, 'email': email}
+            return {'pending_confirmation': True, 'email': (email or '').strip()}
         return {'error': 'Sign-up failed'}
     except Exception as exc:
         logger.warning(f'sign_up failed: {exc}')
         return {'error': _humanize(exc)}
+
+
+def reset_password_for_email(email: str) -> Dict[str, Any]:
+    err = _missing_config()
+    if err:
+        return {'error': err}
+    cleaned_email = (email or '').strip()
+    if not cleaned_email:
+        return {'error': 'Please enter your email address.'}
+    try:
+        get_client().auth.reset_password_for_email(
+            cleaned_email,
+            {'redirect_to': OAUTH_REDIRECT_URL},
+        )
+        return {'ok': True}
+    except Exception as exc:
+        logger.warning(f'reset_password_for_email failed: {exc}')
+        return {'error': _humanize(exc)}
+
+
+def check_username_available_rpc(username: str) -> Tuple[bool, str]:
+    """Fallback username availability check via Supabase SECURITY DEFINER RPC."""
+    if _missing_config():
+        return False, 'Supabase is not configured.'
+    try:
+        resp = get_client().rpc('is_username_available', {'candidate': username}).execute()
+        if isinstance(resp.data, bool):
+            return (True, '') if resp.data else (False, 'This username is already taken.')
+        return False, 'Could not verify username availability.'
+    except Exception as exc:
+        logger.warning(f'is_username_available RPC failed: {exc}')
+        return False, 'Could not verify username availability.'
 
 
 def google_oauth_url() -> Dict[str, Any]:
@@ -139,7 +217,6 @@ def sign_out() -> None:
 
 def _humanize(exc: Exception) -> str:
     msg = str(exc)
-    # supabase errors arrive as "<status>: {json blob}" — surface the human bit
     if 'invalid_grant' in msg.lower() or 'invalid login' in msg.lower():
         return 'Wrong email or password'
     if 'user already registered' in msg.lower() or 'already been registered' in msg.lower():
