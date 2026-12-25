@@ -8,30 +8,30 @@
 :root {
     color-scheme: light;
 
-    /* Core Surfaces */
-    --bg-main: #F7F8FA;
+    /* Core Surfaces — Purple-Whitish SaaS Theme */
+    --bg-main: #F8F7FF;
     --bg-card: #FFFFFF;
     --bg-sidebar: #FFFFFF;
-    --bg-secondary: #F2F4F7;
+    --bg-secondary: #F3EFFE;
 
     /* Text */
-    --text-primary: #17181C;
-    --text-secondary: #667085;
-    --text-muted: #98A2B3;
+    --text-primary: #1E1B4B;
+    --text-secondary: #5B5675;
+    --text-muted: #8E88A8;
 
     /* Borders */
-    --border-default: #E4E7EC;
-    --border-subtle: #EEF0F3;
+    --border-default: #E6E1F5;
+    --border-subtle: #F0ECFA;
 
     /* Interactive */
-    --btn-primary-bg: #17181C;
-    --btn-primary-hover: #2C2E35;
+    --btn-primary-bg: #6D28D9;
+    --btn-primary-hover: #5B21B6;
     --btn-primary-text: #FFFFFF;
 
     /* Subtle Accents */
-    --accent-blue-bg: #E4EDF7;
-    --accent-pink-bg: #F3E5EB;
-    --accent-blue: #527DA8;
+    --accent-blue-bg: #F3EFFE;
+    --accent-pink-bg: #FCE7F3;
+    --accent-blue: #7C3AED;
 
     /* Functional Status */
     --status-success: #15803D;
@@ -40,8 +40,8 @@
     --status-warning-bg: #FEFCE8;
     --status-error: #DC2626;
     --status-error-bg: #FEF2F2;
-    --status-neutral: #667085;
-    --status-neutral-bg: #F2F4F7;
+    --status-neutral: #5B5675;
+    --status-neutral-bg: #F3EFFE;
 
     /* Typography */
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -63,8 +63,8 @@
     --radius-lg: 10px;
     --radius-xl: 12px;
     --radius-full: 9999px;
-    --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
-    --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.03);
+    --shadow-xs: 0 1px 3px rgba(109, 40, 217, 0.05);
+    --shadow-sm: 0 4px 14px rgba(109, 40, 217, 0.08);
 
     /* Motion */
     --transition: 170ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -103,7 +103,7 @@ html, body, .stApp {
 }
 
 [data-testid="stAppViewContainer"] {
-    background-color: var(--bg-main) !important;
+    background: radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.06) 0%, transparent 55%), var(--bg-main) !important;
 }
 
 [data-testid="stHeader"] {
@@ -209,12 +209,13 @@ hr, .stDivider {
     width: 30px;
     height: 30px;
     border-radius: var(--radius-md);
-    background: var(--btn-primary-bg);
+    background: linear-gradient(135deg, #6D28D9 0%, #7C3AED 100%);
     color: #FFFFFF;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(109, 40, 217, 0.25);
 }
 
 .sidebar-brand-title {
@@ -262,14 +263,20 @@ hr, .stDivider {
 }
 
 [data-testid="stSidebar"] .stButton > button[kind="primary"] {
-    background-color: var(--accent-blue-bg) !important;
-    color: var(--text-primary) !important;
-    border: 1px solid #D3E1F0 !important;
+    background-color: #6D28D9 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #6D28D9 !important;
     font-weight: 600 !important;
 }
 
+[data-testid="stSidebar"] .stButton > button[kind="primary"] p,
+[data-testid="stSidebar"] .stButton > button[kind="primary"] span {
+    color: #FFFFFF !important;
+}
+
 [data-testid="stSidebar"] .stButton > button[kind="primary"]:hover {
-    background-color: #DAE6F4 !important;
+    background-color: #5B21B6 !important;
+    border-color: #5B21B6 !important;
 }
 
 /* Sidebar form submit & link buttons */
@@ -319,9 +326,21 @@ hr, .stDivider {
 }
 
 .stButton > button[kind="primary"],
-[data-testid="stFormSubmitButton"] > button[kind="primary"] {
+.stButton > button[kind="primary"] p,
+.stButton > button[kind="primary"] span,
+[data-testid="stFormSubmitButton"] > button,
+[data-testid="stFormSubmitButton"] > button p,
+[data-testid="stFormSubmitButton"] > button span,
+[data-testid="stFormSubmitButton"] > button[kind="primary"],
+[data-testid="stFormSubmitButton"] > button[kind="primary"] p,
+[data-testid="stFormSubmitButton"] > button[kind="primary"] span {
     background-color: var(--btn-primary-bg) !important;
-    color: var(--btn-primary-text) !important;
+    color: #FFFFFF !important;
+    border-color: var(--btn-primary-bg) !important;
+}
+
+.stButton > button[kind="primary"],
+[data-testid="stFormSubmitButton"] > button {
     border: 1px solid var(--btn-primary-bg) !important;
 }
 
@@ -599,8 +618,8 @@ hr, .stDivider {
 .ui-badge-error { background: var(--status-error-bg); color: var(--status-error); border-color: #FECACA; }
 .ui-badge-error .ui-badge-dot { background: var(--status-error); }
 
-.ui-badge-info { background: var(--accent-blue-bg); color: var(--accent-blue); border-color: #D0DFEF; }
-.ui-badge-info .ui-badge-dot { background: var(--accent-blue); }
+.ui-badge-info { background: #6D28D9; color: #FFFFFF; border-color: #6D28D9; }
+.ui-badge-info .ui-badge-dot { background: #FFFFFF; }
 
 .ui-badge-pink { background: var(--accent-pink-bg); color: #7E455C; border-color: #E7D2DC; }
 .ui-badge-pink .ui-badge-dot { background: #9B5A74; }
@@ -629,9 +648,9 @@ hr, .stDivider {
 }
 
 .ui-pill-blue {
-    background: var(--accent-blue-bg);
-    color: #2B4B6B;
-    border-color: #D0DFEF;
+    background: #6D28D9;
+    color: #FFFFFF;
+    border-color: #6D28D9;
 }
 
 .ui-pill-pink {
