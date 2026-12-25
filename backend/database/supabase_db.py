@@ -181,43 +181,67 @@ async def save_analysis(user_id: str, filename: str, analysis_result: Dict) -> O
         logger.error(f"Failed to save analysis to Supabase: {exc}")
         return None
 
+
 async def get_user_history(user_id: str) -> List[Dict]:
     headers = _get_headers()
+
     if not headers:
+        logger.error("Supabase headers are missing.")
         return []
 
     url = f"{SUPABASE_URL.rstrip('/')}/rest/v1/analyses"
-    
+
     try:
-        async with httpx.AsyncClient() as client:
+        timeout = httpx.Timeout(10.0, connect=5.0)
+
+        async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.get(
-                url, 
-                headers=headers, 
+                url,
+                headers=headers,
                 params={
                     "user_id": f"eq.{user_id}",
-                    "order": "created_at.desc"
-                }
+                    "select": (
+                        "id,filename,ats_score,keyword_match,"
+                        "missing_keywords,created_at,analysis_result"
+                    ),
+                    "order": "created_at.desc",
+                    "limit": "100",
+                },
             )
+
             response.raise_for_status()
             docs = response.json()
-            
-            results = []
-            for doc in docs:
-                results.append({
-                    "id": str(doc.get("id")),
-                    "filename": doc.get("filename", "resume"),
-                    "resume_name": doc.get("filename", "resume"),
-                    "job_title": "Software Engineer",
-                    "ats_score": doc.get("ats_score", 0),
-                    "keyword_match": doc.get("keyword_match", 0),
-                    "missing_keywords": doc.get("missing_keywords", []),
-                    "date": doc.get("created_at", ""),
-                    "created_at": doc.get("created_at", ""),
-                    "analysis_result": doc.get("analysis_result", {}),
-                })
-            return results
-    except Exception as exc:
-        logger.error(f"Failed to fetch history from Supabase: {exc}")
+
+        return [
+            {
+                "id": str(doc.get("id")),
+                "filename": doc.get("filename", "resume"),
+                "resume_name": doc.get("filename", "resume"),
+                "job_title": "Software Engineer",
+                "ats_score": doc.get("ats_score", 0),
+                "keyword_match": doc.get("keyword_match", 0),
+                "missing_keywords": doc.get("missing_keywords", []),
+                "date": doc.get("created_at", ""),
+                "created_at": doc.get("created_at", ""),
+                "analysis_result": doc.get("analysis_result", {}),
+            }
+            for doc in docs
+        ]
+
+    except httpx.TimeoutException:
+        logger.error("Supabase history request timed out.")
+        return []
+
+    except httpx.HTTPStatusError as exc:
+        logger.error(
+            "Supabase history HTTP error: %s - %s",
+            exc.response.status_code,
+            exc.response.text[:500],
+        )
+        return []
+
+    except Exception:
+        logger.exception("Unexpected error fetching Supabase history.")
         return []
 
 async def delete_analysis(analysis_id: str, user_id: str) -> bool:
