@@ -69,66 +69,54 @@ def _render_upload_area(analysis_mode: str):
     left, right = st.columns(2)
 
     with left:
-        st.markdown(
-            """
-            <div class="ui-card" style="margin-bottom: 12px;">
-                <div class="ui-card-title">Resume Document</div>
-                <p class="ui-card-desc">Supported formats: PDF, DOC, DOCX (max 5 MB).</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        resume_file = st.file_uploader(
-            "Choose your resume file",
-            type=["pdf", "doc", "docx"],
-            help="Supported: PDF, DOC, DOCX (max 5 MB)",
-            key="resume_upload",
-            label_visibility="collapsed",
-        )
-        if resume_file:
-            st.success(f"Loaded `{resume_file.name}` ({resume_file.size / 1024:.1f} KB)")
+        with st.container(border=True):
+            st.markdown("**Resume Document**")
+            st.caption("Supported formats: PDF, DOC, DOCX (max 5 MB).")
+            resume_file = st.file_uploader(
+                "Choose your resume file",
+                type=["pdf", "doc", "docx"],
+                help="Supported: PDF, DOC, DOCX (max 5 MB)",
+                key="resume_upload",
+                label_visibility="collapsed",
+            )
+            if resume_file:
+                st.success(f"Loaded `{resume_file.name}` ({resume_file.size / 1024:.1f} KB)")
 
     jd_file: Optional[object] = None
     jd_text = ""
 
     with right:
-        st.markdown(
-            """
-            <div class="ui-card" style="margin-bottom: 12px;">
-                <div class="ui-card-title">Job Description</div>
-                <p class="ui-card-desc">Optional target role specification for keyword and semantic matching.</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        if analysis_mode == "Job Description Comparison":
-            jd_method = st.radio(
-                "Input method:",
-                ["Paste Text", "Upload .txt File"],
-                horizontal=True,
-                key="jd_input_method",
-            )
-            if jd_method == "Upload .txt File":
-                jd_file = st.file_uploader(
-                    "Choose JD file (.txt only)",
-                    type=["txt"],
-                    key="jd_upload",
-                    label_visibility="collapsed",
+        with st.container(border=True):
+            st.markdown("**Job Description**")
+            st.caption("Optional target role specification for keyword and semantic matching.")
+            if analysis_mode == "Job Description Comparison":
+                jd_method = st.radio(
+                    "Input method:",
+                    ["Paste Text", "Upload .txt File"],
+                    horizontal=True,
+                    key="jd_input_method",
                 )
-                if jd_file:
-                    st.success(f"Loaded `{jd_file.name}`")
+                if jd_method == "Upload .txt File":
+                    jd_file = st.file_uploader(
+                        "Choose JD file (.txt only)",
+                        type=["txt"],
+                        key="jd_upload",
+                        label_visibility="collapsed",
+                    )
+                    if jd_file:
+                        st.success(f"Loaded `{jd_file.name}`")
+                else:
+                    jd_text = st.text_area(
+                        "Paste job description text:",
+                        height=180,
+                        placeholder="Paste the job description here...",
+                        key="jd_text",
+                        label_visibility="collapsed",
+                    )
+                    if jd_text:
+                        st.caption(f"{len(jd_text)} characters")
             else:
-                jd_text = st.text_area(
-                    "Paste job description text:",
-                    height=180,
-                    placeholder="Paste the job description here...",
-                    key="jd_text",
-                    label_visibility="collapsed",
-                )
-                if jd_text:
-                    st.caption(f"{len(jd_text)} characters")
-        else:
-            st.info("Switch to Job Description Comparison mode above to enable JD matching.")
+                st.info("Switch to Job Description Comparison mode above to enable JD matching.")
 
     return resume_file, jd_file, jd_text
 

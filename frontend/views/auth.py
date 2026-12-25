@@ -106,110 +106,111 @@ def render_auth_page() -> None:
 
         mode = st.session_state.auth_mode
 
-        if mode == "signin":
-            with st.form("standalone_signin_form", clear_on_submit=False):
-                email = st.text_input("Email address", key="signin_email", placeholder="you@company.com")
-                password = st.text_input("Password", type="password", key="signin_pw", placeholder="••••••••")
-                submitted = st.form_submit_button("Sign in", use_container_width=True, type="primary")
+        with st.container(border=True):
+            if mode == "signin":
+                with st.form("standalone_signin_form", clear_on_submit=False):
+                    email = st.text_input("Email address", key="signin_email", placeholder="you@company.com")
+                    password = st.text_input("Password", type="password", key="signin_pw", placeholder="••••••••")
+                    submitted = st.form_submit_button("Sign in", use_container_width=True, type="primary")
 
-            if submitted:
-                if not email.strip() or not password:
-                    st.session_state.auth_error = "Email and password are required."
-                else:
-                    result = supabase_client.sign_in_with_password(email, password)
-                    if "error" in result:
-                        st.session_state.auth_error = result["error"]
+                if submitted:
+                    if not email.strip() or not password:
+                        st.session_state.auth_error = "Email and password are required."
                     else:
-                        _apply_session(result)
-                st.rerun()
-
-            c_forgot, c_signup = st.columns(2)
-            with c_forgot:
-                if st.button("Forgot password?", use_container_width=True, type="secondary"):
-                    st.session_state.auth_mode = "forgot"
-                    st.rerun()
-            with c_signup:
-                if st.button("Create an account", use_container_width=True, type="secondary"):
-                    st.session_state.auth_mode = "signup"
+                        result = supabase_client.sign_in_with_password(email, password)
+                        if "error" in result:
+                            st.session_state.auth_error = result["error"]
+                        else:
+                            _apply_session(result)
                     st.rerun()
 
-            _render_google_button()
+                c_forgot, c_signup = st.columns(2)
+                with c_forgot:
+                    if st.button("Forgot password?", use_container_width=True, type="secondary"):
+                        st.session_state.auth_mode = "forgot"
+                        st.rerun()
+                with c_signup:
+                    if st.button("Create an account", use_container_width=True, type="secondary"):
+                        st.session_state.auth_mode = "signup"
+                        st.rerun()
 
-        elif mode == "forgot":
-            st.markdown("#### Reset password")
-            st.caption("Enter your account email and we will send a password reset link.")
-            with st.form("standalone_forgot_form", clear_on_submit=False):
-                reset_email = st.text_input("Email address", key="reset_email", placeholder="you@company.com")
-                sent = st.form_submit_button("Send reset link", use_container_width=True, type="primary")
+                _render_google_button()
 
-            if sent:
-                res = supabase_client.reset_password_for_email(reset_email)
-                if "error" in res:
-                    st.session_state.auth_error = res["error"]
-                else:
-                    st.session_state.auth_info = (
-                        f"If an account exists for {reset_email.strip()}, a password reset link has been sent."
-                    )
-                    st.session_state.auth_mode = "signin"
-                st.rerun()
+            elif mode == "forgot":
+                st.markdown("#### Reset password")
+                st.caption("Enter your account email and we will send a password reset link.")
+                with st.form("standalone_forgot_form", clear_on_submit=False):
+                    reset_email = st.text_input("Email address", key="reset_email", placeholder="you@company.com")
+                    sent = st.form_submit_button("Send reset link", use_container_width=True, type="primary")
 
-            if st.button("Back to Sign in", use_container_width=True, type="secondary"):
-                st.session_state.auth_mode = "signin"
-                st.rerun()
-
-        else:  # signup
-            with st.form("standalone_signup_form", clear_on_submit=False):
-                username = st.text_input(
-                    "Username",
-                    key="signup_username",
-                    placeholder="alex_dev",
-                    help="3–24 characters: letters, numbers, and underscores only.",
-                )
-                email_up = st.text_input("Email address", key="signup_email", placeholder="you@company.com")
-                password_up = st.text_input("Password", type="password", key="signup_pw", placeholder="Min 6 characters")
-                confirm_up = st.text_input("Confirm password", type="password", key="signup_pw_confirm", placeholder="Re-enter password")
-                submitted_up = st.form_submit_button("Create account", use_container_width=True, type="primary")
-
-            if submitted_up:
-                available, cleaned_username, reason = _check_username_availability(username)
-                if not available:
-                    st.session_state.auth_error = reason
-                elif not email_up.strip():
-                    st.session_state.auth_error = "Email address is required."
-                elif len(password_up) < 6:
-                    st.session_state.auth_error = "Password must be at least 6 characters."
-                elif password_up != confirm_up:
-                    st.session_state.auth_error = "Passwords do not match."
-                else:
-                    result = supabase_client.sign_up_with_password(
-                        email_up,
-                        password_up,
-                        username=cleaned_username,
-                    )
-                    if "error" in result:
-                        st.session_state.auth_error = result["error"]
-                    elif result.get("pending_confirmation"):
+                if sent:
+                    res = supabase_client.reset_password_for_email(reset_email)
+                    if "error" in res:
+                        st.session_state.auth_error = res["error"]
+                    else:
                         st.session_state.auth_info = (
-                            f"Account created! Check {result['email']} to confirm your email, then sign in."
+                            f"If an account exists for {reset_email.strip()}, a password reset link has been sent."
                         )
                         st.session_state.auth_mode = "signin"
+                    st.rerun()
+
+                if st.button("Back to Sign in", use_container_width=True, type="secondary"):
+                    st.session_state.auth_mode = "signin"
+                    st.rerun()
+
+            else:  # signup
+                with st.form("standalone_signup_form", clear_on_submit=False):
+                    username = st.text_input(
+                        "Username",
+                        key="signup_username",
+                        placeholder="alex_dev",
+                        help="3–24 characters: letters, numbers, and underscores only.",
+                    )
+                    email_up = st.text_input("Email address", key="signup_email", placeholder="you@company.com")
+                    password_up = st.text_input("Password", type="password", key="signup_pw", placeholder="Min 6 characters")
+                    confirm_up = st.text_input("Confirm password", type="password", key="signup_pw_confirm", placeholder="Re-enter password")
+                    submitted_up = st.form_submit_button("Create account", use_container_width=True, type="primary")
+
+                if submitted_up:
+                    available, cleaned_username, reason = _check_username_availability(username)
+                    if not available:
+                        st.session_state.auth_error = reason
+                    elif not email_up.strip():
+                        st.session_state.auth_error = "Email address is required."
+                    elif len(password_up) < 6:
+                        st.session_state.auth_error = "Password must be at least 6 characters."
+                    elif password_up != confirm_up:
+                        st.session_state.auth_error = "Passwords do not match."
                     else:
-                        _apply_session(result)
-                        try:
-                            profile = api_client.save_profile(result["access_token"], cleaned_username)
-                            st.session_state.username = profile["username"]
-                        except requests.HTTPError as exc:
-                            detail = exc.response.json().get("detail", str(exc)) if exc.response is not None else str(exc)
-                            st.session_state.auth_error = f"Account created, but profile setup needs attention: {detail}"
-                        except requests.RequestException:
-                            st.session_state.auth_error = "Account created, but backend is unreachable to save your username. Complete setup below."
-                st.rerun()
+                        result = supabase_client.sign_up_with_password(
+                            email_up,
+                            password_up,
+                            username=cleaned_username,
+                        )
+                        if "error" in result:
+                            st.session_state.auth_error = result["error"]
+                        elif result.get("pending_confirmation"):
+                            st.session_state.auth_info = (
+                                f"Account created! Check {result['email']} to confirm your email, then sign in."
+                            )
+                            st.session_state.auth_mode = "signin"
+                        else:
+                            _apply_session(result)
+                            try:
+                                profile = api_client.save_profile(result["access_token"], cleaned_username)
+                                st.session_state.username = profile["username"]
+                            except requests.HTTPError as exc:
+                                detail = exc.response.json().get("detail", str(exc)) if exc.response is not None else str(exc)
+                                st.session_state.auth_error = f"Account created, but profile setup needs attention: {detail}"
+                            except requests.RequestException:
+                                st.session_state.auth_error = "Account created, but backend is unreachable to save your username. Complete setup below."
+                    st.rerun()
 
-            if st.button("Back to Sign in", use_container_width=True, type="secondary"):
-                st.session_state.auth_mode = "signin"
-                st.rerun()
+                if st.button("Back to Sign in", use_container_width=True, type="secondary"):
+                    st.session_state.auth_mode = "signin"
+                    st.rerun()
 
-            _render_google_button()
+                _render_google_button()
 
 
 def render_username_setup() -> None:
