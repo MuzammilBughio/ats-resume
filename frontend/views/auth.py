@@ -59,16 +59,7 @@ def _clear_session() -> None:
     st.session_state.username = None
 
 
-def _render_google_button() -> None:
-    st.markdown(
-        "<div style='text-align:center; margin: 12px 0; font-size:12px; color:#98A2B3;'>or</div>",
-        unsafe_allow_html=True,
-    )
-    oauth = supabase_client.google_oauth_url()
-    if "error" in oauth:
-        st.caption(f"Google sign-in unavailable: {oauth['error']}")
-    else:
-        st.link_button("Continue with Google", url=oauth["url"], use_container_width=True)
+
 
 
 def render_auth_page() -> None:
@@ -134,7 +125,7 @@ def render_auth_page() -> None:
                         st.session_state.auth_mode = "signup"
                         st.rerun()
 
-                _render_google_button()
+               
 
             elif mode == "forgot":
                 st.markdown("#### Reset password")
@@ -163,7 +154,7 @@ def render_auth_page() -> None:
                     username = st.text_input(
                         "Username",
                         key="signup_username",
-                        placeholder="alex_dev",
+                        placeholder="Enter username",
                         help="3–24 characters: letters, numbers, and underscores only.",
                     )
                     email_up = st.text_input("Email address", key="signup_email", placeholder="you@company.com")
@@ -210,7 +201,7 @@ def render_auth_page() -> None:
                     st.session_state.auth_mode = "signin"
                     st.rerun()
 
-                _render_google_button()
+                
 
 
 def render_username_setup() -> None:
@@ -244,7 +235,7 @@ def render_username_setup() -> None:
             username = st.text_input(
                 "Username",
                 key="setup_username",
-                placeholder="alex_dev",
+                placeholder="Enter username",
                 help="3–24 characters: letters, numbers, and underscores only.",
             )
             saved = st.form_submit_button("Save Username & Continue", use_container_width=True, type="primary")

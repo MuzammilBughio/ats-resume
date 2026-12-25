@@ -133,22 +133,31 @@ with st.sidebar:
 
     st.markdown('<div class="sidebar-section-label">Workspace</div>', unsafe_allow_html=True)
 
+    
     nav_items = [
         ("landing", "Overview"),
         ("scorer", "ATS Scorer"),
         ("history", "History"),
         ("resources", "Resources"),
     ]
+
+
+    def change_view(view_key):
+        st.session_state.current_view = view_key
+
+
     for view_key, label in nav_items:
         is_active = st.session_state.current_view == view_key
-        if st.button(
+
+        st.button(
             label,
             key=f"nav_{view_key}",
             use_container_width=True,
             type="primary" if is_active else "secondary",
-        ):
-            st.session_state.current_view = view_key
-            st.rerun()
+            on_click=change_view,
+            args=(view_key,),
+        )
+
 
     st.markdown('<div class="sidebar-section-label">Account</div>', unsafe_allow_html=True)
     st.markdown(

@@ -66,7 +66,7 @@ def render() -> None:
             new_username = st.text_input(
                 "New username",
                 value=username,
-                placeholder="alex_dev",
+                placeholder="Enter username",
                 help="Letters, numbers, and underscores only.",
             )
             save_btn = st.form_submit_button("Save Username", use_container_width=True, type="primary")

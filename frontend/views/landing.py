@@ -56,83 +56,60 @@ def render() -> None:
     st.markdown("---")
     render_section_header("Recent Activity", "Your latest saved resume analyses")
 
-    if not history:
-        st.markdown(
-            """
-            <div class="ui-card" style="padding: 24px;">
-                <div class="ui-card-title">No analyses yet</div>
-                <p class="ui-card-desc">
-                    Upload your first resume on the ATS Scorer page to see scores and detailed feedback here.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    else:
-        rows_html = []
-        for item in history[:5]:
-            fname = html.escape(str(item.get("filename", "resume")))
-            score = float(item.get("ats_score", 0))
-            created = html.escape(str(item.get("created_at", ""))[:19].replace("T", " "))
-            rows_html.append(
-                f"""
-                <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #EEF0F3;">
-                    <div>
-                        <div style="font-size: 14px; font-weight: 600; color: #17181C;">{fname}</div>
-                        <div class="mono" style="font-size: 12px; color: #98A2B3;">{created}</div>
-                    </div>
-                    <div class="mono" style="font-size: 14px; font-weight: 600; color: #17181C;">{score:.0f}/100</div>
-                </div>
-                """
+    
+    if history_error:
+        st.warning("Recent activity could not be loaded. Please refresh.")
+
+    elif not history:
+        with st.container(border=True):
+            st.markdown("**No analyses yet**")
+            st.write(
+                "Upload your first resume on the ATS Scorer page "
+                "to see scores and detailed feedback here."
             )
-        st.markdown(
-            f'<div class="ui-card" style="padding: 8px 20px;">{"".join(rows_html)}</div>',
-            unsafe_allow_html=True,
-        )
+    else:
+        for item in history[:5]:
+            fname = str(item.get("filename", "resume"))
+            score = float(item.get("ats_score", 0))
+            created = str(item.get("created_at", ""))[:19].replace("T", " ")
+
+            with st.container(border=True):
+                col1, col2 = st.columns([4, 1])
+
+                with col1:
+                    st.markdown(f"**{fname}**")
+                    st.caption(created)
+
+                with col2:
+                    st.markdown(f"**{score:.0f}/100**")
+
 
     st.markdown("---")
     render_section_header("Core Capabilities", "Five weighted evaluation dimensions")
 
     c1, c2, c3 = st.columns(3)
+
     with c1:
-        st.markdown(
-            f"""
-            <div class="ui-card" style="height: 100%;">
-                <div class="ui-icon-box ui-icon-box-blue">{ICONS["activity"]}</div>
-                <div class="ui-card-title">Weighted Scoring</div>
-                <p class="ui-card-desc">
-                    Evaluates Formatting (20%), Keywords &amp; Skills (25%), Content Quality (25%),
-                    Skill Validation (15%), and ATS Compatibility (15%).
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown("### 📊 Weighted Scoring")
+            st.write(
+                "Evaluates Formatting (20%), Keywords & Skills (25%), "
+                "Content Quality (25%), Skill Validation (15%), "
+                "and ATS Compatibility (15%)."
+            )
+
     with c2:
-        st.markdown(
-            f"""
-            <div class="ui-card" style="height: 100%;">
-                <div class="ui-icon-box ui-icon-box-pink">{ICONS["check"]}</div>
-                <div class="ui-card-title">Skill Validation</div>
-                <p class="ui-card-desc">
-                    Cross-checks claimed skills against concrete project and experience descriptions
-                    to surface unverified claims.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown("### ✓ Skill Validation")
+            st.write(
+                "Cross-checks claimed skills against concrete project "
+                "and experience descriptions to surface unverified claims."
+            )
+
     with c3:
-        st.markdown(
-            f"""
-            <div class="ui-card" style="height: 100%;">
-                <div class="ui-icon-box">{ICONS["shield"]}</div>
-                <div class="ui-card-title">JD Alignment</div>
-                <p class="ui-card-desc">
-                    Combines exact keyword matching with semantic similarity to pinpoint missing
-                    requirements and skills gaps.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown("### 🛡️ JD Alignment")
+            st.write(
+                "Combines exact keyword matching with semantic similarity "
+                "to pinpoint missing requirements and skills gaps."
+            )
