@@ -1,6 +1,10 @@
 import io
-import magic
-from typing import Tuple, Optional, Tuple
+import mimetypes
+try:
+    import magic
+except Exception:
+    magic = None
+from typing import Tuple, Optional
 
 import pdfplumber
 from docx import Document
@@ -40,12 +44,24 @@ def validate_file(file_data:bytes, filename:str)->Tuple[bool, str, Optional[str]
     if file_size_bytes==0:
         return False, 'uploade file is empty...please check the file you have uploaded and try again'
     
-    try:
-        mime_type=magic.from_buffer(file_data, mime=True)
-    except Exception as e:
-        return False, f"error deteminin the file type : {e}", None
-    
-    if mime_type not in SUPPORTED_MIME_TYPES:
+    mime_type = None
+    if magic is not None:
+        try:
+            mime_type = magic.from_buffer(file_data, mime=True)
+        except Exception:
+            mime_type = None
+
+    if mime_type is None:
+        if file_data.startswith(b'%PDF'):
+            mime_type = 'application/pdf'
+        elif file_data.startswith(b'PK\x03\x04') and filename.lower().endswith('.docx'):
+            mime_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        elif file_data.startswith(b'\xd0\xcf\x11\xe0') and filename.lower().endswith('.doc'):
+            mime_type = 'application/msword'
+        else:
+            mime_type, _ = mimetypes.guess_type(filename)
+
+    if not mime_type or mime_type not in SUPPORTED_MIME_TYPES:
         supported=', '.join(SUPPORTED_MIME_TYPES.keys()).upper()
         return False, (
             f'Unsupported file type: {mime_type}. '
